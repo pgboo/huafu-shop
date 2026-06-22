@@ -1,0 +1,68 @@
+0 verbose cli D:\Ddownload\node.js\node.exe D:\Ddownload\node.js\node_modules\npm\bin\npm-cli.js
+1 info using npm@11.6.2
+2 info using node@v25.2.1
+3 silly config load:file:D:\Ddownload\node.js\node_modules\npm\npmrc
+4 silly config load:file:d:\cursor\huafu-shop\.npmrc
+5 silly config load:file:C:\Users\WWb\.npmrc
+6 silly config load:file:C:\Users\WWb\AppData\Roaming\npm\etc\npmrc
+7 verbose title npm exec @playwright/mcp@latest
+8 verbose argv "exec" "--" "@playwright/mcp@latest"
+9 verbose logfile logs-max:10 dir:d:\cursor\huafu-shop\%APPDATA%\npm-cache\_logs\2026-06-21T05_35_51_922Z-
+10 verbose logfile d:\cursor\huafu-shop\%APPDATA%\npm-cache\_logs\2026-06-21T05_35_51_922Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+13 http fetch GET 200 https://registry.npmjs.org/@playwright%2fmcp 2399ms (cache miss)
+14 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+15 http fetch GET 200 https://registry.npmjs.org/npm 2435ms
+16 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+17 warn exec The following package was not found and will be installed: @playwright/mcp@0.0.76
+18 silly idealTree buildDeps
+19 silly fetch manifest @playwright/mcp@0.0.76
+20 silly packumentCache full:https://registry.npmjs.org/@playwright%2fmcp cache-miss
+21 http fetch GET 200 https://registry.npmjs.org/@playwright%2fmcp 1397ms (cache miss)
+22 silly packumentCache full:https://registry.npmjs.org/@playwright%2fmcp set size:undefined disposed:false
+23 silly placeDep ROOT @playwright/mcp@0.0.76 OK for:  want: 0.0.76
+24 silly fetch manifest playwright@1.61.0-alpha-1781023400000
+25 silly packumentCache full:https://registry.npmjs.org/playwright cache-miss
+26 silly fetch manifest playwright-core@1.61.0-alpha-1781023400000
+27 silly packumentCache full:https://registry.npmjs.org/playwright-core cache-miss
+28 http fetch GET 200 https://registry.npmjs.org/playwright 9589ms (cache miss)
+29 silly packumentCache full:https://registry.npmjs.org/playwright set size:undefined disposed:false
+30 http fetch GET 200 https://registry.npmjs.org/playwright-core 12878ms (cache miss)
+31 silly packumentCache full:https://registry.npmjs.org/playwright-core set size:undefined disposed:false
+32 silly placeDep ROOT playwright@1.61.0-alpha-1781023400000 OK for: @playwright/mcp@0.0.76 want: 1.61.0-alpha-1781023400000
+33 silly placeDep ROOT playwright-core@1.61.0-alpha-1781023400000 OK for: @playwright/mcp@0.0.76 want: 1.61.0-alpha-1781023400000
+34 silly fetch manifest fsevents@2.3.2
+35 silly packumentCache full:https://registry.npmjs.org/fsevents cache-miss
+36 http fetch GET 200 https://registry.npmjs.org/fsevents 796ms (cache miss)
+37 silly packumentCache full:https://registry.npmjs.org/fsevents set size:undefined disposed:false
+38 silly placeDep ROOT fsevents@2.3.2 OK for: playwright@1.61.0-alpha-1781023400000 want: 2.3.2
+39 silly reify moves {}
+40 silly audit bulk request {
+40 silly audit   '@playwright/mcp': [ '0.0.76' ],
+40 silly audit   playwright: [ '1.61.0-alpha-1781023400000' ],
+40 silly audit   'playwright-core': [ '1.61.0-alpha-1781023400000' ],
+40 silly audit   fsevents: [ '2.3.2' ]
+40 silly audit }
+41 http cache @playwright/mcp@https://registry.npmjs.org/@playwright/mcp/-/mcp-0.0.76.tgz 0ms (cache hit)
+42 http cache playwright@https://registry.npmjs.org/playwright/-/playwright-1.61.0-alpha-1781023400000.tgz 1ms (cache hit)
+43 silly tarball no local data for @playwright/mcp@https://registry.npmjs.org/@playwright/mcp/-/mcp-0.0.76.tgz. Extracting by manifest.
+44 http cache playwright-core@https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.0-alpha-1781023400000.tgz 0ms (cache hit)
+45 silly tarball no local data for playwright@https://registry.npmjs.org/playwright/-/playwright-1.61.0-alpha-1781023400000.tgz. Extracting by manifest.
+46 silly tarball no local data for playwright-core@https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.0-alpha-1781023400000.tgz. Extracting by manifest.
+47 http fetch POST 200 https://registry.npmjs.org/-/npm/v1/security/advisories/bulk 249ms
+48 silly audit report {}
+49 http fetch GET 200 https://registry.npmjs.org/@playwright/mcp/-/mcp-0.0.76.tgz 506ms (cache miss)
+50 http fetch GET 200 https://registry.npmjs.org/playwright/-/playwright-1.61.0-alpha-1781023400000.tgz 3983ms (cache miss)
+51 http fetch GET 200 https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.0-alpha-1781023400000.tgz 9979ms (cache miss)
+52 verbose cwd d:\cursor\huafu-shop
+53 verbose os Windows_NT 10.0.26100
+54 verbose node v25.2.1
+55 verbose npm  v11.6.2
+56 notice
+56 notice New minor version of npm available! 11.6.2 -> 11.17.0
+56 notice Changelog: https://github.com/npm/cli/releases/tag/v11.17.0
+56 notice To update run: npm install -g npm@11.17.0
+56 notice  { force: true, Symbol(proc-log.meta): true }
+57 verbose exit 1
+58 verbose code 1

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的收藏 - 华福超市</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .collection-item { display: flex; align-items: center; background: #fff; padding: 15px 20px; border-radius: 8px; margin-bottom: 10px; gap: 15px; cursor: pointer; }
+        .collection-item img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; }
+        .collection-item .info { flex: 1; }
+        .collection-item .name { font-size: 15px; font-weight: 500; }
+        .collection-item .price { color: #f44336; font-size: 16px; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="navbar-brand">华福超市</a>
+            <ul class="navbar-nav">
+                <li><a href="index.html">首页</a></li>
+                <li><a href="products.html">商品列表</a></li>
+                <li><a href="orders.html">我的订单</a></li>
+                <li><a href="cart.html">购物车</a></li>
+            </ul>
+            <div class="navbar-right"><span id="userInfo"></span></div>
+        </div>
+    </nav>
+    <div class="container" style="padding-top:20px">
+        <h3 style="margin-bottom:15px">我的收藏</h3>
+        <div id="collectionList"></div>
+        <div class="pagination" id="pagination"></div>
+    </div>
+    <script src="js/app.js"></script>
+    <script>
+        let currentPage = 1;
+
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            if (!token) { window.location.href = 'login.html'; return; }
+            const userInfo = localStorage.getItem('userInfo');
+            if (userInfo) {
+                const user = JSON.parse(userInfo);
+                document.getElementById('userInfo').innerHTML = '<span style="margin-right:10px">' + (user.realName || user.username) + '</span><a href="javascript:logout()" style="font-size:13px">退出</a>';
+            }
+        }
+
+        async function loadCollections(page) {
+            if (page) currentPage = page;
+            const res = await get('/user/collection/page?current=' + currentPage + '&size=10');
+            if (res.code === 200) {
+                if (res.data.records.length === 0) { document.getElementById('collectionList').innerHTML = '<div class="empty"><p>暂无收藏</p></div>'; return; }
+                document.getElementById('collectionList').innerHTML = res.data.records.map(c => '<div class="collection-item" onclick="location.href=\'product.html?id=' + c.productId + '\'"><img src="' + (c.productImage || '') + '" alt=""><div class="info"><div class="name">' + (c.productName || '商品已下架') + '</div><div class="price">' + (c.productPrice ? formatPrice(c.productPrice) : '') + '</div></div></div>').join('');
+                renderPagination('pagination', res.data.total, currentPage, 10, 'loadCollections');
+            }
+        }
+
+        checkLoginStatus();
+        loadCollections(1);
+    </script>
+</body>
+</html>

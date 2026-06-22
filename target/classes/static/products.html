@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品列表 - 华福超市</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .filter-bar { background: #fff; padding: 15px 20px; border-radius: 12px; margin: 20px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .filter-bar input { padding: 8px 15px; border: 1px solid #ddd; border-radius: 20px; width: 250px; font-size: 14px; outline: none; }
+        .filter-bar input:focus { border-color: var(--primary); }
+        .search-btn { padding: 8px 25px; background: var(--primary); color: #fff; border: none; border-radius: 20px; cursor: pointer; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="navbar-brand">华福超市</a>
+            <ul class="navbar-nav">
+                <li><a href="index.html">首页</a></li>
+                <li><a href="products.html" class="active">商品列表</a></li>
+                <li><a href="news.html">商品资讯</a></li>
+                <li><a href="cart.html">购物车</a></li>
+            </ul>
+            <div class="navbar-right">
+                <span id="userInfo"></span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="filter-bar">
+            <input type="text" id="searchName" placeholder="搜索商品名称...">
+            <select id="searchCategory" class="form-control" style="width:auto;border-radius:20px;padding:8px 15px;">
+                <option value="">全部分类</option>
+            </select>
+            <button class="search-btn" onclick="doSearch()">搜索</button>
+        </div>
+        <div class="product-grid" id="productList"></div>
+        <div class="pagination" id="pagination"></div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        let currentPage = 1;
+        const pageSize = 12;
+
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            const userInfo = localStorage.getItem('userInfo');
+            if (token && userInfo) {
+                const user = JSON.parse(userInfo);
+                document.getElementById('userInfo').innerHTML = '<span style="margin-right:10px">' + (user.realName || user.username) + '</span><a href="javascript:logout()" style="font-size:13px">退出</a>';
+            }
+        }
+
+        async function loadCategories() {
+            const res = await get('/user/category/list');
+            if (res.code === 200) {
+                const sel = document.getElementById('searchCategory');
+                res.data.forEach(c => { sel.innerHTML += '<option value="' + c.id + '">' + c.name + '</option>'; });
+            }
+        }
+
+        async function loadProducts(page) {
+            currentPage = page || 1;
+            const name = document.getElementById('searchName').value;
+            const categoryId = document.getElementById('searchCategory').value;
+            let url = '/user/product/page?current=' + currentPage + '&size=' + pageSize;
+            if (name) url += '&name=' + encodeURIComponent(name);
+            if (categoryId) url += '&categoryId=' + categoryId;
+            const res = await get(url);
+            if (res.code === 200) {
+                renderProducts(res.data.records, 'productList');
+                renderPagination('pagination', res.data.total, currentPage, pageSize, 'loadProducts');
+            }
+        }
+
+        function renderProducts(list, containerId) {
+            if (!list || list.length === 0) { document.getElementById(containerId).innerHTML = '<div class="empty"><p>暂无商品</p></div>'; return; }
+            document.getElementById(containerId).innerHTML = list.map(p => '<div class="product-card" onclick="location.href=\'product.html?id=' + p.id + '\'"><img src="' + p.image + '" alt="' + p.name + '"><div class="info"><div class="name">' + p.name + '</div><div class="price">' + formatPrice(p.price) + (p.originalPrice ? '<span class="original">' + formatPrice(p.originalPrice) + '</span>' : '') + '</div><div class="sales">已售 ' + (p.sales || 0) + '件</div></div></div>').join('');
+        }
+
+        function doSearch() { loadProducts(1); }
+
+        checkLoginStatus();
+        loadCategories();
+        loadProducts(1);
+    </script>
+</body>
+</html>

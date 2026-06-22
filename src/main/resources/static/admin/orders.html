@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>订单管理 - 华福超市管理后台</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <div class="admin-sidebar">
+            <div class="admin-logo">华福超市管理系统</div>
+            <div class="admin-menu">
+                <a href="index.html">系统首页</a>
+                <a href="users.html">用户管理</a>
+                <a href="categories.html">商品分类管理</a>
+                <a href="products.html">商品信息管理</a>
+                <a href="orders.html" class="active">订单管理</a>
+                <a href="comments.html">商品评价管理</a>
+                <a href="banners.html">轮播图管理</a>
+                <a href="news.html">商品资讯管理</a>
+                <a href="service.html">客服管理</a>
+            </div>
+        </div>
+        <div class="admin-main">
+            <div class="admin-topbar">
+                <span id="adminInfo">管理员</span>
+                <a href="javascript:adminLogout()" style="font-size:13px">退出登录</a>
+            </div>
+            <div class="admin-content">
+                <div class="page-header"><h2>订单管理</h2></div>
+                <div class="search-bar">
+                    <input type="text" id="searchOrderNo" placeholder="搜索订单号">
+                    <select id="searchStatus">
+                        <option value="">全部状态</option>
+                        <option value="0">待支付</option>
+                        <option value="1">已支付</option>
+                        <option value="2">已发货</option>
+                        <option value="3">已完成</option>
+                        <option value="4">已取消</option>
+                        <option value="5">已退款</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="loadList(1)">搜索</button>
+                </div>
+                <div class="admin-card">
+                    <table class="admin-table">
+                        <thead><tr><th>订单号</th><th>用户</th><th>金额</th><th>状态</th><th>下单时间</th><th>操作</th></tr></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="detailModal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal" style="width:650px">
+            <div class="modal-header"><h3>订单详情</h3><button class="modal-close" onclick="document.getElementById('detailModal').style.display='none'">&times;</button></div>
+            <div class="modal-body" id="detailBody"></div>
+        </div>
+    </div>
+    <script src="../js/app.js"></script>
+    <script src="../js/admin.js"></script>
+    <script>
+        let currentPage = 1;
+        const statusMap = { 0: '待支付', 1: '已支付', 2: '已发货', 3: '已完成', 4: '已取消', 5: '已退款' };
+        const statusCls = { 0: 'badge-warning', 1: 'badge-info', 2: 'badge-info', 3: 'badge-success', 4: 'badge-gray', 5: 'badge-danger' };
+        adminCheckLogin();
+        async function loadList(page) {
+            currentPage = page || 1;
+            let url = '/order/page?current=' + currentPage + '&size=10';
+            const orderNo = document.getElementById('searchOrderNo').value;
+            const status = document.getElementById('searchStatus').value;
+            if (orderNo) url += '&orderNo=' + encodeURIComponent(orderNo);
+            if (status !== '') url += '&status=' + status;
+            const res = await adminGet(url);
+            if (res.code === 200) {
+                document.getElementById('tableBody').innerHTML = res.data.records.map(o => {
+                    let actions = '';
+                    if (o.status === 1) actions = '<button class="btn btn-sm btn-info" onclick="shipOrder(' + o.id + ')">发货</button> <button class="btn btn-sm btn-warning" onclick="refundOrder(' + o.id + ')">退款</button>';
+                    if (o.status === 2) actions = '<button class="btn btn-sm btn-success" onclick="completeOrder(' + o.id + ')">完成</button>';
+                    return '<tr><td>' + o.orderNo + '</td><td>' + (o.username || o.userId) + '</td><td>¥' + parseFloat(o.totalAmount).toFixed(2) + '</td><td><span class="badge ' + (statusCls[o.status] || 'badge-gray') + '">' + (statusMap[o.status] || '未知') + '</span></td><td>' + (o.createTime || '-') + '</td><td><button class="btn btn-sm btn-outline" onclick="showDetail(' + o.id + ')">详情</button> ' + actions + '</tr>';
+                }).join('');
+                adminRenderPagination('pagination', res.data.total, currentPage, 10, 'loadList');
+            }
+        }
+        async function showDetail(id) {
+            const res = await adminGet('/order/' + id);
+            if (res.code === 200) {
+                const o = res.data;
+                let itemsHtml = '';
+                if (o.items && o.items.length > 0) {
+                    itemsHtml = '<table class="admin-table" style="margin-top:10px"><thead><tr><th>商品</th><th>单价</th><th>数量</th><th>小计</th></tr></thead><tbody>' + o.items.map(i => '<tr><td>' + i.productName + '</td><td>¥' + parseFloat(i.price).toFixed(2) + '</td><td>' + i.quantity + '</td><td>¥' + (parseFloat(i.price) * i.quantity).toFixed(2) + '</td></tr>').join('') + '</tbody></table>';
+                }
+                document.getElementById('detailBody').innerHTML = '<p><strong>订单号:</strong> ' + o.orderNo + '</p><p><strong>状态:</strong> <span class="badge ' + (statusCls[o.status] || 'badge-gray') + '">' + (statusMap[o.status] || '未知') + '</span></p><p><strong>总金额:</strong> ¥' + parseFloat(o.totalAmount).toFixed(2) + '</p><p><strong>下单时间:</strong> ' + (o.createTime || '-') + '</p><p><strong>备注:</strong> ' + (o.remark || '无') + '</p>' + itemsHtml;
+                document.getElementById('detailModal').style.display = 'flex';
+            }
+        }
+        async function shipOrder(id) { if (!confirm('确认发货？')) return; const res = await adminPut('/order/ship/' + id); if (res.code === 200) { showToast('发货成功'); loadList(currentPage); } }
+        async function refundOrder(id) { if (!confirm('确认退款？')) return; const res = await adminPut('/order/refund/' + id); if (res.code === 200) { showToast('退款成功'); loadList(currentPage); } }
+        async function completeOrder(id) { if (!confirm('确认完成？')) return; const res = await adminPut('/order/complete/' + id); if (res.code === 200) { showToast('已完成'); loadList(currentPage); } }
+        loadList(1);
+    </script>
+</body>
+</html>

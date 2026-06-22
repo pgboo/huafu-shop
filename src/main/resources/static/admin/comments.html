@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品评价管理 - 华福超市管理后台</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <div class="admin-sidebar">
+            <div class="admin-logo">华福超市管理系统</div>
+            <div class="admin-menu">
+                <a href="index.html">系统首页</a>
+                <a href="users.html">用户管理</a>
+                <a href="categories.html">商品分类管理</a>
+                <a href="products.html">商品信息管理</a>
+                <a href="orders.html">订单管理</a>
+                <a href="comments.html" class="active">商品评价管理</a>
+                <a href="banners.html">轮播图管理</a>
+                <a href="news.html">商品资讯管理</a>
+                <a href="service.html">客服管理</a>
+            </div>
+        </div>
+        <div class="admin-main">
+            <div class="admin-topbar">
+                <span id="adminInfo">管理员</span>
+                <a href="javascript:adminLogout()" style="font-size:13px">退出登录</a>
+            </div>
+            <div class="admin-content">
+                <div class="page-header"><h2>商品评价管理</h2></div>
+                <div class="search-bar">
+                    <input type="number" id="searchProductId" placeholder="商品ID">
+                    <select id="searchStatus">
+                        <option value="">全部状态</option>
+                        <option value="1">显示</option>
+                        <option value="0">隐藏</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="loadList(1)">搜索</button>
+                </div>
+                <div class="admin-card">
+                    <table class="admin-table">
+                        <thead><tr><th>ID</th><th>用户</th><th>商品ID</th><th>评分</th><th>内容</th><th>状态</th><th>回复</th><th>时间</th><th>操作</th></tr></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="replyModal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal">
+            <div class="modal-header"><h3>回复评价</h3><button class="modal-close" onclick="document.getElementById('replyModal').style.display='none'">&times;</button></div>
+            <div class="modal-body">
+                <input type="hidden" id="replyId">
+                <div class="form-group"><label>回复内容</label><textarea class="form-control" id="replyContent" rows="4"></textarea></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="document.getElementById('replyModal').style.display='none'">取消</button>
+                <button class="btn btn-primary" onclick="saveReply()">保存</button>
+            </div>
+        </div>
+    </div>
+    <script src="../js/app.js"></script>
+    <script src="../js/admin.js"></script>
+    <script>
+        let currentPage = 1;
+        adminCheckLogin();
+        async function loadList(page) {
+            currentPage = page || 1;
+            let url = '/comment/page?current=' + currentPage + '&size=10';
+            const productId = document.getElementById('searchProductId').value;
+            const status = document.getElementById('searchStatus').value;
+            if (productId) url += '&productId=' + productId;
+            if (status !== '') url += '&status=' + status;
+            const res = await adminGet(url);
+            if (res.code === 200) {
+                document.getElementById('tableBody').innerHTML = res.data.records.map(c => {
+                    const stars = '★'.repeat(c.rating || 5) + '☆'.repeat(5 - (c.rating || 5));
+                    return '<tr><td>' + c.id + '</td><td>' + (c.username || c.userId) + '</td><td>' + c.productId + '</td><td style="color:#ff9800">' + stars + '</td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (c.content || '') + '</td><td><span class="badge ' + (c.status === 1 ? 'badge-success' : 'badge-danger') + '">' + (c.status === 1 ? '显示' : '隐藏') + '</span></td><td>' + (c.reply || '-') + '</td><td>' + (c.createTime || '-') + '</td><td><button class="btn btn-sm btn-info" onclick="showReply(' + c.id + ')">回复</button> <button class="btn btn-sm btn-' + (c.status === 1 ? 'warning' : 'success') + '" onclick="toggleStatus(' + c.id + ',' + (c.status === 1 ? 0 : 1) + ')">' + (c.status === 1 ? '隐藏' : '显示') + '</button> <button class="btn btn-sm btn-danger" onclick="deleteItem(' + c.id + ')">删除</button></td></tr>';
+                }).join('');
+                adminRenderPagination('pagination', res.data.total, currentPage, 10, 'loadList');
+            }
+        }
+        async function showReply(id) {
+            document.getElementById('replyId').value = id;
+            document.getElementById('replyContent').value = '';
+            document.getElementById('replyModal').style.display = 'flex';
+        }
+        async function saveReply() {
+            const id = document.getElementById('replyId').value;
+            const reply = document.getElementById('replyContent').value;
+            const res = await adminPut('/comment/reply/' + id, { reply });
+            if (res.code === 200) { showToast('回复成功'); document.getElementById('replyModal').style.display = 'none'; loadList(currentPage); }
+        }
+        async function toggleStatus(id, status) {
+            const res = await adminPut('/comment/audit/' + id + '?status=' + status);
+            if (res.code === 200) { showToast('操作成功'); loadList(currentPage); }
+        }
+        async function deleteItem(id) {
+            if (!confirm('确定删除？')) return;
+            const res = await adminDel('/comment/delete/' + id);
+            if (res.code === 200) { showToast('删除成功'); loadList(currentPage); }
+        }
+        loadList(1);
+    </script>
+</body>
+</html>

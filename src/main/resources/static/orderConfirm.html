@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>确认订单 - 华福超市</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .confirm-section { background: #fff; border-radius: 12px; padding: 20px; margin: 20px 0; }
+        .confirm-section h3 { font-size: 16px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+        .address-card { padding: 15px; border: 2px solid #eee; border-radius: 8px; cursor: pointer; margin-bottom: 10px; transition: border-color 0.3s; }
+        .address-card.selected { border-color: var(--primary); background: #f0fff0; }
+        .address-card .name { font-weight: bold; }
+        .order-item { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f0f0; gap: 10px; }
+        .order-item img { width: 60px; height: 60px; object-fit: cover; border-radius: 6px; }
+        .order-item .name { flex: 1; font-size: 14px; }
+        .order-item .price { color: #f44336; font-size: 14px; }
+        .order-item .qty { color: #999; font-size: 13px; }
+        .summary { text-align: right; padding: 15px 0; }
+        .summary .total { font-size: 20px; color: #f44336; font-weight: bold; }
+        .remark-input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; margin-top: 10px; resize: none; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="navbar-brand">华福超市</a>
+            <ul class="navbar-nav">
+                <li><a href="index.html">首页</a></li>
+                <li><a href="products.html">商品列表</a></li>
+                <li><a href="cart.html">购物车</a></li>
+            </ul>
+            <div class="navbar-right"><span id="userInfo"></span></div>
+        </div>
+    </nav>
+    <div class="container">
+        <div class="confirm-section">
+            <h3>选择收货地址</h3>
+            <div id="addressList"><div class="loading">加载中...</div></div>
+            <button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="location.href='address.html'">管理地址</button>
+        </div>
+        <div class="confirm-section">
+            <h3>商品信息</h3>
+            <div id="orderItems"></div>
+            <textarea class="remark-input" id="remark" placeholder="订单备注（选填）" rows="2"></textarea>
+            <div class="summary">
+                合计: <span class="total" id="totalAmount">¥0.00</span>
+            </div>
+        </div>
+        <div style="text-align:right;margin:20px 0">
+            <button class="btn btn-primary btn-lg" onclick="submitOrder()">提交订单</button>
+        </div>
+    </div>
+    <script src="js/app.js"></script>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        let orderItems = [];
+        let selectedAddressId = null;
+
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            if (!token) { window.location.href = 'login.html'; return; }
+            const userInfo = localStorage.getItem('userInfo');
+            if (userInfo) {
+                const user = JSON.parse(userInfo);
+                document.getElementById('userInfo').innerHTML = '<span style="margin-right:10px">' + (user.realName || user.username) + '</span><a href="javascript:logout()" style="font-size:13px">退出</a>';
+            }
+        }
+
+        async function loadAddresses() {
+            const res = await get('/user/address/list');
+            if (res.code === 200) {
+                if (res.data.length === 0) {
+                    document.getElementById('addressList').innerHTML = '<p style="color:#999">请先添加收货地址</p>';
+                    return;
+                }
+                let defaultFound = false;
+                document.getElementById('addressList').innerHTML = res.data.map(a => {
+                    const selected = (!defaultFound && a.isDefault === 1) || res.data.length === 1;
+                    if (selected) { defaultFound = true; selectedAddressId = a.id; }
+                    return '<div class="address-card ' + (selected ? 'selected' : '') + '" onclick="selectAddress(' + a.id + ', this)"><div class="name">' + a.name + ' ' + a.phone + '</div><div style="font-size:13px;color:#666;margin-top:5px">' + (a.province || '') + (a.city || '') + (a.district || '') + a.detail + (a.isDefault ? ' <span class="badge badge-success">默认</span>' : '') + '</div></div>';
+                }).join('');
+            }
+        }
+
+        function selectAddress(id, el) {
+            selectedAddressId = id;
+            document.querySelectorAll('.address-card').forEach(c => c.classList.remove('selected'));
+            el.classList.add('selected');
+        }
+
+        async function loadOrderItems() {
+            const itemsParam = params.get('items');
+            if (itemsParam) {
+                // 从购物车结算
+                const itemPairs = itemsParam.split(',');
+                orderItems = [];
+                for (const pair of itemPairs) {
+                    const [productId, quantity] = pair.split(':');
+                    const res = await get('/user/product/' + productId);
+                    if (res.code === 200) {
+                        orderItems.push({ ...res.data, quantity: parseInt(quantity) });
+                    }
+                }
+            } else {
+                // 直接购买
+                const productId = params.get('productId');
+                const quantity = params.get('quantity') || 1;
+                const res = await get('/user/product/' + productId);
+                if (res.code === 200) {
+                    orderItems.push({ ...res.data, quantity: parseInt(quantity) });
+                }
+            }
+            renderItems();
+        }
+
+        function renderItems() {
+            let total = 0;
+            document.getElementById('orderItems').innerHTML = orderItems.map(item => {
+                const sub = item.price * item.quantity;
+                total += sub;
+                return '<div class="order-item"><img src="' + item.image + '" alt=""><div class="name">' + item.name + '</div><div class="price">' + formatPrice(item.price) + '</div><div class="qty">x' + item.quantity + '</div></div>';
+            }).join('');
+            document.getElementById('totalAmount').textContent = formatPrice(total);
+        }
+
+        async function submitOrder() {
+            if (!selectedAddressId) { showToast('请选择收货地址', 'warning'); return; }
+            if (orderItems.length === 0) { showToast('订单商品为空', 'warning'); return; }
+            const data = {
+                addressId: selectedAddressId,
+                productIds: orderItems.map(i => i.id),
+                quantities: orderItems.map(i => i.quantity),
+                remark: document.getElementById('remark').value
+            };
+            const res = await post('/user/order/create', data);
+            if (res.code === 200) {
+                showToast('下单成功');
+                setTimeout(() => { window.location.href = 'orders.html'; }, 1000);
+            }
+        }
+
+        checkLoginStatus();
+        loadAddresses();
+        loadOrderItems();
+    </script>
+</body>
+</html>

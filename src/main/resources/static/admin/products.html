@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品信息管理 - 华福超市管理后台</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <div class="admin-sidebar">
+            <div class="admin-logo">华福超市管理系统</div>
+            <div class="admin-menu">
+                <a href="index.html">系统首页</a>
+                <a href="users.html">用户管理</a>
+                <a href="categories.html">商品分类管理</a>
+                <a href="products.html" class="active">商品信息管理</a>
+                <a href="orders.html">订单管理</a>
+                <a href="comments.html">商品评价管理</a>
+                <a href="banners.html">轮播图管理</a>
+                <a href="news.html">商品资讯管理</a>
+                <a href="service.html">客服管理</a>
+            </div>
+        </div>
+        <div class="admin-main">
+            <div class="admin-topbar">
+                <span id="adminInfo">管理员</span>
+                <a href="javascript:adminLogout()" style="font-size:13px">退出登录</a>
+            </div>
+            <div class="admin-content">
+                <div class="page-header"><h2>商品信息管理</h2><button class="btn btn-primary" onclick="showModal()">+ 新增商品</button></div>
+                <div class="search-bar">
+                    <input type="text" id="searchName" placeholder="搜索商品名称">
+                    <select id="searchCategory"><option value="">全部分类</option></select>
+                    <button class="btn btn-primary" onclick="loadList(1)">搜索</button>
+                </div>
+                <div class="admin-card">
+                    <table class="admin-table">
+                        <thead><tr><th>ID</th><th>图片</th><th>商品名称</th><th>分类</th><th>价格</th><th>库存</th><th>销量</th><th>状态</th><th>操作</th></tr></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="modal" style="display:none" onclick="if(event.target===this)hideModal()">
+        <div class="modal" style="width:650px">
+            <div class="modal-header"><h3 id="modalTitle">新增商品</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>
+            <div class="modal-body">
+                <input type="hidden" id="editId">
+                <div class="form-group"><label>商品名称 *</label><input class="form-control" id="formName"></div>
+                <div style="display:flex;gap:15px">
+                    <div class="form-group" style="flex:1"><label>分类</label><select class="form-control" id="formCategory"></select></div>
+                    <div class="form-group" style="flex:1"><label>价格 *</label><input type="number" step="0.01" class="form-control" id="formPrice"></div>
+                    <div class="form-group" style="flex:1"><label>原价</label><input type="number" step="0.01" class="form-control" id="formOriginalPrice"></div>
+                </div>
+                <div style="display:flex;gap:15px">
+                    <div class="form-group" style="flex:1"><label>库存</label><input type="number" class="form-control" id="formStock" value="0"></div>
+                    <div class="form-group" style="flex:1"><label>图片URL</label><input class="form-control" id="formImage"></div>
+                    <div class="form-group" style="flex:1"><label>状态</label><select class="form-control" id="formStatus"><option value="1">上架</option><option value="0">下架</option></select></div>
+                </div>
+                <div class="form-group"><label>商品描述</label><textarea class="form-control" id="formDesc"></textarea></div>
+                <div class="form-group"><label>商品详情</label><textarea class="form-control" id="formDetail" rows="4"></textarea></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="hideModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveItem()">保存</button>
+            </div>
+        </div>
+    </div>
+    <script src="../js/app.js"></script>
+    <script src="../js/admin.js"></script>
+    <script>
+        let currentPage = 1, categories = [];
+        adminCheckLogin();
+        async function loadCategories() {
+            const res = await adminGet('/category/list');
+            if (res.code === 200) {
+                categories = res.data;
+                const opts = '<option value="">全部分类</option>' + categories.map(c => '<option value="' + c.id + '">' + c.name + '</option>').join('');
+                document.getElementById('searchCategory').innerHTML = opts;
+                document.getElementById('formCategory').innerHTML = categories.map(c => '<option value="' + c.id + '">' + c.name + '</option>').join('');
+            }
+        }
+        async function loadList(page) {
+            currentPage = page || 1;
+            let url = '/product/page?current=' + currentPage + '&size=10';
+            const name = document.getElementById('searchName').value;
+            const catId = document.getElementById('searchCategory').value;
+            if (name) url += '&name=' + encodeURIComponent(name);
+            if (catId) url += '&categoryId=' + catId;
+            const res = await adminGet(url);
+            if (res.code === 200) {
+                document.getElementById('tableBody').innerHTML = res.data.records.map(p => '<tr><td>' + p.id + '</td><td><img src="' + p.image + '" alt=""></td><td>' + p.name + '</td><td>' + (p.categoryName || '-') + '</td><td>¥' + parseFloat(p.price).toFixed(2) + '</td><td>' + p.stock + '</td><td>' + (p.sales || 0) + '</td><td><span class="badge ' + (p.status === 1 ? 'badge-success' : 'badge-danger') + '">' + (p.status === 1 ? '上架' : '下架') + '</span></td><td><button class="btn btn-sm btn-outline" onclick="editItem(' + p.id + ')">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteItem(' + p.id + ')">删除</button></td></tr>').join('');
+                adminRenderPagination('pagination', res.data.total, currentPage, 10, 'loadList');
+            }
+        }
+        function showModal() {
+            document.getElementById('editId').value = '';
+            document.getElementById('modalTitle').textContent = '新增商品';
+            ['formName','formPrice','formOriginalPrice','formImage','formDesc','formDetail'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('formStock').value = '0';
+            document.getElementById('formStatus').value = '1';
+            if (categories.length > 0) document.getElementById('formCategory').value = categories[0].id;
+            document.getElementById('modal').style.display = 'flex';
+        }
+        function hideModal() { document.getElementById('modal').style.display = 'none'; }
+        async function editItem(id) {
+            const res = await adminGet('/product/' + id);
+            if (res.code === 200) {
+                const p = res.data;
+                document.getElementById('editId').value = p.id;
+                document.getElementById('modalTitle').textContent = '编辑商品';
+                document.getElementById('formName').value = p.name;
+                document.getElementById('formCategory').value = p.categoryId || '';
+                document.getElementById('formPrice').value = p.price;
+                document.getElementById('formOriginalPrice').value = p.originalPrice || '';
+                document.getElementById('formStock').value = p.stock;
+                document.getElementById('formImage').value = p.image || '';
+                document.getElementById('formStatus').value = p.status;
+                document.getElementById('formDesc').value = p.description || '';
+                document.getElementById('formDetail').value = p.detail || '';
+                document.getElementById('modal').style.display = 'flex';
+            }
+        }
+        async function saveItem() {
+            const data = {
+                name: document.getElementById('formName').value,
+                categoryId: parseInt(document.getElementById('formCategory').value),
+                price: parseFloat(document.getElementById('formPrice').value),
+                originalPrice: document.getElementById('formOriginalPrice').value ? parseFloat(document.getElementById('formOriginalPrice').value) : null,
+                stock: parseInt(document.getElementById('formStock').value) || 0,
+                image: document.getElementById('formImage').value,
+                status: parseInt(document.getElementById('formStatus').value),
+                description: document.getElementById('formDesc').value,
+                detail: document.getElementById('formDetail').value
+            };
+            if (!data.name || !data.price) { showToast('请填写必填项', 'error'); return; }
+            const editId = document.getElementById('editId').value;
+            let res;
+            if (editId) { data.id = parseInt(editId); res = await adminPut('/product/update', data); }
+            else { res = await adminPost('/product/add', data); }
+            if (res.code === 200) { showToast('保存成功'); hideModal(); loadList(currentPage); }
+        }
+        async function deleteItem(id) {
+            if (!confirm('确定删除？')) return;
+            const res = await adminDel('/product/delete/' + id);
+            if (res.code === 200) { showToast('删除成功'); loadList(currentPage); }
+        }
+        loadCategories().then(() => loadList(1));
+    </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的地址 - 华福超市</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .address-card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .address-card .info .name { font-weight: bold; font-size: 15px; }
+        .address-card .info .detail { font-size: 13px; color: #666; margin-top: 5px; }
+        .address-card .actions { display: flex; gap: 8px; }
+        .add-btn { margin: 20px 0; }
+        .form-row { display: flex; gap: 15px; }
+        .form-row .form-group { flex: 1; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="navbar-brand">华福超市</a>
+            <ul class="navbar-nav">
+                <li><a href="index.html">首页</a></li>
+                <li><a href="products.html">商品列表</a></li>
+                <li><a href="orders.html">我的订单</a></li>
+                <li><a href="cart.html">购物车</a></li>
+            </ul>
+            <div class="navbar-right"><span id="userInfo"></span></div>
+        </div>
+    </nav>
+    <div class="container">
+        <div class="add-btn"><button class="btn btn-primary" onclick="showModal()">+ 新增地址</button></div>
+        <div id="addressList"></div>
+    </div>
+    <div class="modal-overlay" id="modal" style="display:none" onclick="if(event.target===this)hideModal()">
+        <div class="modal">
+            <div class="modal-header"><h3 id="modalTitle">新增地址</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>
+            <div class="modal-body">
+                <input type="hidden" id="editId">
+                <div class="form-row">
+                    <div class="form-group"><label>收货人</label><input class="form-control" id="addrName"></div>
+                    <div class="form-group"><label>手机号</label><input class="form-control" id="addrPhone"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>省</label><input class="form-control" id="addrProvince"></div>
+                    <div class="form-group"><label>市</label><input class="form-control" id="addrCity"></div>
+                    <div class="form-group"><label>区</label><input class="form-control" id="addrDistrict"></div>
+                </div>
+                <div class="form-group"><label>详细地址</label><input class="form-control" id="addrDetail"></div>
+                <div class="form-group"><label><input type="checkbox" id="addrDefault"> 设为默认地址</label></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="hideModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveAddress()">保存</button>
+            </div>
+        </div>
+    </div>
+    <script src="js/app.js"></script>
+    <script>
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            if (!token) { window.location.href = 'login.html'; return; }
+            const userInfo = localStorage.getItem('userInfo');
+            if (userInfo) {
+                const user = JSON.parse(userInfo);
+                document.getElementById('userInfo').innerHTML = '<span style="margin-right:10px">' + (user.realName || user.username) + '</span><a href="javascript:logout()" style="font-size:13px">退出</a>';
+            }
+        }
+
+        async function loadAddresses() {
+            const res = await get('/user/address/list');
+            if (res.code === 200) {
+                if (res.data.length === 0) { document.getElementById('addressList').innerHTML = '<div class="empty"><p>暂无地址</p></div>'; return; }
+                document.getElementById('addressList').innerHTML = res.data.map(a => '<div class="address-card"><div class="info"><div class="name">' + a.name + ' ' + a.phone + (a.isDefault ? ' <span class="badge badge-success">默认</span>' : '') + '</div><div class="detail">' + (a.province || '') + (a.city || '') + (a.district || '') + a.detail + '</div></div><div class="actions"><button class="btn btn-outline btn-sm" onclick="editAddress(' + a.id + ')">编辑</button><button class="btn btn-danger btn-sm" onclick="deleteAddress(' + a.id + ')">删除</button>' + (!a.isDefault ? '<button class="btn btn-outline btn-sm" onclick="setDefault(' + a.id + ')">设为默认</button>' : '') + '</div></div>').join('');
+            }
+        }
+
+        function showModal() {
+            document.getElementById('editId').value = '';
+            document.getElementById('modalTitle').textContent = '新增地址';
+            ['addrName','addrPhone','addrProvince','addrCity','addrDistrict','addrDetail'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('addrDefault').checked = false;
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        function hideModal() { document.getElementById('modal').style.display = 'none'; }
+
+        async function editAddress(id) {
+            const res = await get('/user/address/list');
+            const addr = res.data.find(a => a.id === id);
+            if (!addr) return;
+            document.getElementById('editId').value = addr.id;
+            document.getElementById('modalTitle').textContent = '编辑地址';
+            document.getElementById('addrName').value = addr.name;
+            document.getElementById('addrPhone').value = addr.phone;
+            document.getElementById('addrProvince').value = addr.province || '';
+            document.getElementById('addrCity').value = addr.city || '';
+            document.getElementById('addrDistrict').value = addr.district || '';
+            document.getElementById('addrDetail').value = addr.detail;
+            document.getElementById('addrDefault').checked = addr.isDefault === 1;
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        async function saveAddress() {
+            const data = {
+                name: document.getElementById('addrName').value,
+                phone: document.getElementById('addrPhone').value,
+                province: document.getElementById('addrProvince').value,
+                city: document.getElementById('addrCity').value,
+                district: document.getElementById('addrDistrict').value,
+                detail: document.getElementById('addrDetail').value,
+                isDefault: document.getElementById('addrDefault').checked ? 1 : 0
+            };
+            if (!data.name || !data.phone || !data.detail) { showToast('请填写必填项', 'warning'); return; }
+            const editId = document.getElementById('editId').value;
+            let res;
+            if (editId) {
+                data.id = parseInt(editId);
+                res = await put('/user/address/update', data);
+            } else {
+                res = await post('/user/address/add', data);
+            }
+            if (res.code === 200) { showToast('保存成功'); hideModal(); loadAddresses(); }
+        }
+
+        async function deleteAddress(id) {
+            if (!confirm('确定删除？')) return;
+            const res = await del('/user/address/delete/' + id);
+            if (res.code === 200) { loadAddresses(); }
+        }
+
+        async function setDefault(id) {
+            const res = await put('/user/address/setDefault/' + id);
+            if (res.code === 200) { loadAddresses(); }
+        }
+
+        checkLoginStatus();
+        loadAddresses();
+    </script>
+</body>
+</html>

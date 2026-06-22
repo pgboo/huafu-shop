@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品分类管理 - 华福超市管理后台</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <div class="admin-sidebar">
+            <div class="admin-logo">华福超市管理系统</div>
+            <div class="admin-menu">
+                <a href="index.html">系统首页</a>
+                <a href="users.html">用户管理</a>
+                <a href="categories.html" class="active">商品分类管理</a>
+                <a href="products.html">商品信息管理</a>
+                <a href="orders.html">订单管理</a>
+                <a href="comments.html">商品评价管理</a>
+                <a href="banners.html">轮播图管理</a>
+                <a href="news.html">商品资讯管理</a>
+                <a href="service.html">客服管理</a>
+            </div>
+        </div>
+        <div class="admin-main">
+            <div class="admin-topbar">
+                <span id="adminInfo">管理员</span>
+                <a href="javascript:adminLogout()" style="font-size:13px">退出登录</a>
+            </div>
+            <div class="admin-content">
+                <div class="page-header"><h2>商品分类管理</h2><button class="btn btn-primary" onclick="showModal()">+ 新增分类</button></div>
+                <div class="search-bar">
+                    <input type="text" id="searchName" placeholder="搜索分类名称">
+                    <button class="btn btn-primary" onclick="loadList(1)">搜索</button>
+                </div>
+                <div class="admin-card">
+                    <table class="admin-table">
+                        <thead><tr><th>ID</th><th>分类名称</th><th>描述</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="modal" style="display:none" onclick="if(event.target===this)hideModal()">
+        <div class="modal">
+            <div class="modal-header"><h3 id="modalTitle">新增分类</h3><button class="modal-close" onclick="hideModal()">&times;</button></div>
+            <div class="modal-body">
+                <input type="hidden" id="editId">
+                <div class="form-group"><label>分类名称 *</label><input class="form-control" id="formName"></div>
+                <div class="form-group"><label>描述</label><textarea class="form-control" id="formDesc"></textarea></div>
+                <div class="form-group"><label>状态</label><select class="form-control" id="formStatus"><option value="1">正常</option><option value="0">禁用</option></select></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="hideModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveItem()">保存</button>
+            </div>
+        </div>
+    </div>
+    <script src="../js/app.js"></script>
+    <script src="../js/admin.js"></script>
+    <script>
+        let currentPage = 1;
+        adminCheckLogin();
+        async function loadList(page) {
+            currentPage = page || 1;
+            const name = document.getElementById('searchName').value;
+            let url = '/category/page?current=' + currentPage + '&size=10';
+            if (name) url += '&name=' + encodeURIComponent(name);
+            const res = await adminGet(url);
+            if (res.code === 200) {
+                document.getElementById('tableBody').innerHTML = res.data.records.map(c => '<tr><td>' + c.id + '</td><td>' + c.name + '</td><td>' + (c.description || '-') + '</td><td><span class="badge ' + (c.status === 1 ? 'badge-success' : 'badge-danger') + '">' + (c.status === 1 ? '正常' : '禁用') + '</span></td><td>' + (c.createTime || '-') + '</td><td><button class="btn btn-sm btn-outline" onclick="editItem(' + c.id + ')">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteItem(' + c.id + ')">删除</button></td></tr>').join('');
+                adminRenderPagination('pagination', res.data.total, currentPage, 10, 'loadList');
+            }
+        }
+        function showModal() {
+            document.getElementById('editId').value = '';
+            document.getElementById('modalTitle').textContent = '新增分类';
+            document.getElementById('formName').value = '';
+            document.getElementById('formDesc').value = '';
+            document.getElementById('formStatus').value = '1';
+            document.getElementById('modal').style.display = 'flex';
+        }
+        function hideModal() { document.getElementById('modal').style.display = 'none'; }
+        async function editItem(id) {
+            const res = await adminGet('/category/' + id);
+            if (res.code === 200) {
+                const c = res.data;
+                document.getElementById('editId').value = c.id;
+                document.getElementById('modalTitle').textContent = '编辑分类';
+                document.getElementById('formName').value = c.name;
+                document.getElementById('formDesc').value = c.description || '';
+                document.getElementById('formStatus').value = c.status;
+                document.getElementById('modal').style.display = 'flex';
+            }
+        }
+        async function saveItem() {
+            const data = { name: document.getElementById('formName').value, description: document.getElementById('formDesc').value, status: parseInt(document.getElementById('formStatus').value) };
+            if (!data.name) { showToast('分类名称不能为空', 'error'); return; }
+            const editId = document.getElementById('editId').value;
+            let res;
+            if (editId) { data.id = parseInt(editId); res = await adminPut('/category/update', data); }
+            else { res = await adminPost('/category/add', data); }
+            if (res.code === 200) { showToast('保存成功'); hideModal(); loadList(currentPage); }
+        }
+        async function deleteItem(id) {
+            if (!confirm('确定删除？')) return;
+            const res = await adminDel('/category/delete/' + id);
+            if (res.code === 200) { showToast('删除成功'); loadList(currentPage); }
+        }
+        loadList(1);
+    </script>
+</body>
+</html>

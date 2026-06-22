@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品资讯 - 华福超市</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .news-card { display: flex; background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 15px; cursor: pointer; gap: 20px; transition: box-shadow 0.3s; }
+        .news-card:hover { box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .news-card img { width: 200px; height: 130px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+        .news-card .info { flex: 1; }
+        .news-card .title { font-size: 18px; font-weight: bold; margin-bottom: 8px; }
+        .news-card .meta { font-size: 13px; color: #999; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="navbar-brand">华福超市</a>
+            <ul class="navbar-nav">
+                <li><a href="index.html">首页</a></li>
+                <li><a href="products.html">商品列表</a></li>
+                <li><a href="news.html" class="active">商品资讯</a></li>
+                <li><a href="cart.html">购物车</a></li>
+            </ul>
+            <div class="navbar-right"><span id="userInfo"></span></div>
+        </div>
+    </nav>
+    <div class="container" style="padding-top:20px">
+        <div id="newsList"></div>
+        <div class="pagination" id="pagination"></div>
+    </div>
+    <script src="js/app.js"></script>
+    <script>
+        let currentPage = 1;
+
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            const userInfo = localStorage.getItem('userInfo');
+            if (token && userInfo) {
+                const user = JSON.parse(userInfo);
+                document.getElementById('userInfo').innerHTML = '<span style="margin-right:10px">' + (user.realName || user.username) + '</span><a href="javascript:logout()" style="font-size:13px">退出</a>';
+            }
+        }
+
+        async function loadNews(page) {
+            if (page) currentPage = page;
+            const res = await get('/user/news/page?current=' + currentPage + '&size=8');
+            if (res.code === 200) {
+                if (res.data.records.length === 0) { document.getElementById('newsList').innerHTML = '<div class="empty"><p>暂无资讯</p></div>'; return; }
+                document.getElementById('newsList').innerHTML = res.data.records.map(n => '<div class="news-card" onclick="location.href=\'newsDetail.html?id=' + n.id + '\'"><img src="' + (n.image || 'https://via.placeholder.com/200x130') + '" alt=""><div class="info"><div class="title">' + n.title + '</div><div class="meta">浏览: ' + (n.viewCount || 0) + ' · ' + (n.createTime || '') + '</div></div></div>').join('');
+                renderPagination('pagination', res.data.total, currentPage, 8, 'loadNews');
+            }
+        }
+
+        checkLoginStatus();
+        loadNews(1);
+    </script>
+</body>
+</html>

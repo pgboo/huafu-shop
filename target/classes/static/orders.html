@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的订单 - 华福超市</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .order-tabs { display: flex; background: #fff; border-radius: 8px; margin: 20px 0; overflow: hidden; }
+        .order-tabs button { flex: 1; padding: 12px; border: none; background: none; cursor: pointer; font-size: 14px; color: #666; transition: all 0.3s; }
+        .order-tabs button.active { color: var(--primary); border-bottom: 2px solid var(--primary); font-weight: bold; }
+        .order-card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 15px; }
+        .order-card .header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #f0f0f0; margin-bottom: 10px; font-size: 13px; color: #999; }
+        .order-card .item { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+        .order-card .item img { width: 60px; height: 60px; object-fit: cover; border-radius: 6px; }
+        .order-card .item .name { flex: 1; font-size: 14px; }
+        .order-card .item .price { font-size: 14px; color: #f44336; }
+        .order-card .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f0f0; }
+        .order-card .footer .total { font-size: 16px; }
+        .order-card .footer .total span { color: #f44336; font-weight: bold; }
+        .order-card .footer .actions { display: flex; gap: 8px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="navbar-brand">华福超市</a>
+            <ul class="navbar-nav">
+                <li><a href="index.html">首页</a></li>
+                <li><a href="products.html">商品列表</a></li>
+                <li><a href="orders.html" class="active">我的订单</a></li>
+                <li><a href="cart.html">购物车</a></li>
+            </ul>
+            <div class="navbar-right"><span id="userInfo"></span></div>
+        </div>
+    </nav>
+    <div class="container">
+        <div class="order-tabs">
+            <button class="active" onclick="loadOrders(null, this)">全部</button>
+            <button onclick="loadOrders(0, this)">待支付</button>
+            <button onclick="loadOrders(1, this)">已支付</button>
+            <button onclick="loadOrders(2, this)">已发货</button>
+            <button onclick="loadOrders(3, this)">已完成</button>
+            <button onclick="loadOrders(4, this)">已取消</button>
+            <button onclick="loadOrders(5, this)">已退款</button>
+        </div>
+        <div id="orderList"></div>
+        <div class="pagination" id="pagination"></div>
+    </div>
+    <script src="js/app.js"></script>
+    <script>
+        let currentTab = null, currentPage = 1;
+
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            if (!token) { window.location.href = 'login.html'; return; }
+            const userInfo = localStorage.getItem('userInfo');
+            if (userInfo) {
+                const user = JSON.parse(userInfo);
+                document.getElementById('userInfo').innerHTML = '<span style="margin-right:10px">' + (user.realName || user.username) + '</span><a href="javascript:logout()" style="font-size:13px">退出</a>';
+            }
+        }
+
+        async function loadOrders(status, btn) {
+            currentTab = status;
+            currentPage = 1;
+            document.querySelectorAll('.order-tabs button').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            await fetchOrders();
+        }
+
+        async function fetchOrders(page) {
+            if (page) currentPage = page;
+            let url = '/user/order/list?current=' + currentPage + '&size=5';
+            if (currentTab !== null) url += '&status=' + currentTab;
+            const res = await get(url);
+            if (res.code === 200) {
+                const list = res.data.records;
+                if (list.length === 0) {
+                    document.getElementById('orderList').innerHTML = '<div class="empty"><p>暂无订单</p></div>';
+                    return;
+                }
+                document.getElementById('orderList').innerHTML = list.map(order => {
+                    let itemsHtml = '';
+                    if (order.items && order.items.length > 0) {
+                        itemsHtml = order.items.map(i => '<div class="item"><img src="' + i.productImage + '" alt=""><div class="name">' + i.productName + '</div><div class="price">' + formatPrice(i.price) + ' x' + i.quantity + '</div></div>').join('');
+                    }
+                    let actions = '';
+                    if (order.status === 0) actions = '<button class="btn btn-primary btn-sm" onclick="payOrder(' + order.id + ')">支付</button><button class="btn btn-outline btn-sm" onclick="cancelOrder(' + order.id + ')">取消</button>';
+                    if (order.status === 2) actions = '<button class="btn btn-primary btn-sm" onclick="receiveOrder(' + order.id + ')">确认收货</button>';
+                    return '<div class="order-card"><div class="header"><span>订单号: ' + order.orderNo + '</span><span class="badge ' + orderStatusClass(order.status) + '">' + orderStatusText(order.status) + '</span></div>' + itemsHtml + '<div class="footer"><div class="total">合计: <span>' + formatPrice(order.totalAmount) + '</span></div><div class="actions">' + actions + '</div></div></div>';
+                }).join('');
+                renderPagination('pagination', res.data.total, currentPage, 5, 'fetchOrders');
+            }
+        }
+
+        async function payOrder(id) {
+            const res = await put('/user/order/pay/' + id);
+            if (res.code === 200) { showToast('支付成功'); fetchOrders(); }
+        }
+
+        async function cancelOrder(id) {
+            if (!confirm('确定取消订单？')) return;
+            const res = await put('/user/order/cancel/' + id);
+            if (res.code === 200) { showToast('取消成功'); fetchOrders(); }
+        }
+
+        async function receiveOrder(id) {
+            if (!confirm('确认收货？')) return;
+            const res = await put('/user/order/receive/' + id);
+            if (res.code === 200) { showToast('确认收货成功'); fetchOrders(); }
+        }
+
+        checkLoginStatus();
+        loadOrders(null, document.querySelector('.order-tabs button'));
+    </script>
+</body>
+</html>

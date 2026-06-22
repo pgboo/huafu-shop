@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统首页 - 华福超市管理后台</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <div class="admin-sidebar">
+            <div class="admin-logo">华福超市管理系统</div>
+            <div class="admin-menu">
+                <a href="index.html" class="active">系统首页</a>
+                <a href="users.html">用户管理</a>
+                <a href="categories.html">商品分类管理</a>
+                <a href="products.html">商品信息管理</a>
+                <a href="orders.html">订单管理</a>
+                <a href="comments.html">商品评价管理</a>
+                <a href="banners.html">轮播图管理</a>
+                <a href="news.html">商品资讯管理</a>
+                <a href="service.html">客服管理</a>
+            </div>
+        </div>
+        <div class="admin-main">
+            <div class="admin-topbar">
+                <span id="adminInfo">管理员</span>
+                <a href="javascript:adminLogout()" style="font-size:13px">退出登录</a>
+            </div>
+            <div class="admin-content">
+                <div class="stat-cards" id="statCards"></div>
+                <div class="admin-card">
+                    <div class="admin-card-header"><strong>系统概览</strong></div>
+                    <div class="admin-card-body">
+                        <p>欢迎使用华福超市管理系统</p>
+                        <p style="margin-top:10px;color:#666">用户端地址: <a href="../index.html" target="_blank">点击访问</a></p>
+                        <p style="margin-top:5px;color:#666">API文档: <a href="../doc.html" target="_blank">Knife4j文档</a></p>
+                        <p style="margin-top:15px;color:#999;font-size:13px">默认管理员账号: admin / 123456</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="../js/app.js"></script>
+    <script src="../js/admin.js"></script>
+    <script>
+        adminCheckLogin();
+        const ai = localStorage.getItem('adminInfo');
+        if (ai) document.getElementById('adminInfo').textContent = '管理员: ' + (JSON.parse(ai).realName || JSON.parse(ai).username);
+
+        // 加载统计数据
+        async function loadStats() {
+            try {
+                const [users, products, orders, comments] = await Promise.all([
+                    adminGet('/user/page?current=1&size=1'),
+                    adminGet('/product/page?current=1&size=1'),
+                    adminGet('/order/page?current=1&size=1'),
+                    adminGet('/comment/page?current=1&size=1')
+                ]);
+                const cards = [
+                    { label: '注册用户', value: users.data ? users.data.total : 0, cls: 'blue' },
+                    { label: '商品总数', value: products.data ? products.data.total : 0, cls: 'green' },
+                    { label: '订单总数', value: orders.data ? orders.data.total : 0, cls: 'orange' },
+                    { label: '评价总数', value: comments.data ? comments.data.total : 0, cls: 'red' }
+                ];
+                document.getElementById('statCards').innerHTML = cards.map(c => '<div class="stat-card"><div class="label">' + c.label + '</div><div class="value ' + c.cls + '">' + c.value + '</div></div>').join('');
+            } catch(e) { console.error(e); }
+        }
+        loadStats();
+    </script>
+</body>
+</html>

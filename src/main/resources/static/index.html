@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>华福超市 - 首页</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .banner { margin: 20px 0; border-radius: 12px; overflow: hidden; position: relative; height: 350px; }
+        .banner img { width: 100%; height: 100%; object-fit: cover; }
+        .banner .dots { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+        .banner .dots span { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.5); cursor: pointer; }
+        .banner .dots span.active { background: #fff; }
+        .section { margin: 30px 0; }
+        .section-title { font-size: 22px; font-weight: bold; margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; }
+        .section-title a { font-size: 14px; color: var(--text-muted); }
+        .category-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .category-bar button { padding: 8px 20px; border: 1px solid var(--border); background: var(--white); border-radius: 20px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .category-bar button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .news-list { background: #fff; border-radius: 12px; padding: 20px; }
+        .news-item { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+        .news-item:last-child { border-bottom: none; }
+        .news-item img { width: 120px; height: 80px; object-fit: cover; border-radius: 8px; margin-right: 15px; }
+        .news-item .title { font-size: 16px; font-weight: 500; }
+        .news-item .date { font-size: 12px; color: #999; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="navbar-brand">华福超市</a>
+            <ul class="navbar-nav">
+                <li><a href="index.html" class="active">首页</a></li>
+                <li><a href="products.html">商品列表</a></li>
+                <li><a href="news.html">商品资讯</a></li>
+                <li><a href="cart.html">购物车</a></li>
+            </ul>
+            <div class="navbar-right">
+                <span id="userInfo"></span>
+                <a href="login.html" id="loginBtn" class="btn btn-outline btn-sm">登录</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- 轮播图 -->
+        <div class="banner" id="bannerArea">
+            <div class="loading">加载中...</div>
+        </div>
+
+        <!-- 商品分类 -->
+        <div class="section">
+            <div class="category-bar" id="categoryBar"></div>
+        </div>
+
+        <!-- 热门商品 -->
+        <div class="section">
+            <div class="section-title">
+                热门商品
+                <a href="products.html">查看全部 &gt;</a>
+            </div>
+            <div class="product-grid" id="hotProducts"></div>
+        </div>
+
+        <!-- 最新资讯 -->
+        <div class="section">
+            <div class="section-title">
+                最新资讯
+                <a href="news.html">查看全部 &gt;</a>
+            </div>
+            <div class="news-list" id="newsList"></div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        // 检查登录状态
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            const userInfo = localStorage.getItem('userInfo');
+            if (token && userInfo) {
+                const user = JSON.parse(userInfo);
+                document.getElementById('userInfo').innerHTML = '<span style="margin-right:10px">你好，' + (user.realName || user.username) + '</span><a href="javascript:logout()" style="font-size:13px">退出</a>';
+                document.getElementById('loginBtn').style.display = 'none';
+            }
+        }
+
+        // 加载轮播图
+        async function loadBanners() {
+            try {
+                const res = await get('/user/banner/list');
+                if (res.code === 200 && res.data.length > 0) {
+                    const banners = res.data;
+                    let current = 0;
+                    function renderBanner() {
+                        const b = banners[current];
+                        document.getElementById('bannerArea').innerHTML = '<a href="' + (b.url || '#') + '"><img src="' + b.image + '" alt="' + (b.title || '') + '"></a><div class="dots">' + banners.map((_, i) => '<span class="' + (i === current ? 'active' : '') + '" onclick="goToBanner(' + i + ')"></span>').join('') + '</div>';
+                    }
+                    renderBanner();
+                    window.goToBanner = function(i) { current = i; renderBanner(); };
+                    setInterval(() => { current = (current + 1) % banners.length; renderBanner(); }, 4000);
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        // 加载分类
+        async function loadCategories() {
+            try {
+                const res = await get('/user/category/list');
+                if (res.code === 200) {
+                    let html = '<button class="active" onclick="loadProducts(null, this)">全部</button>';
+                    res.data.forEach(c => {
+                        html += '<button onclick="loadProducts(' + c.id + ', this)">' + c.name + '</button>';
+                    });
+                    document.getElementById('categoryBar').innerHTML = html;
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        // 加载商品
+        async function loadProducts(categoryId, btn) {
+            document.querySelectorAll('.category-bar button').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            try {
+                let url = '/user/product/page?current=1&size=8';
+                if (categoryId) url += '&categoryId=' + categoryId;
+                const res = await get(url);
+                if (res.code === 200) {
+                    renderProducts(res.data.records, 'hotProducts');
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        // 渲染商品列表
+        function renderProducts(list, containerId) {
+            if (!list || list.length === 0) {
+                document.getElementById(containerId).innerHTML = '<div class="empty"><p>暂无商品</p></div>';
+                return;
+            }
+            document.getElementById(containerId).innerHTML = list.map(p => '<div class="product-card" onclick="location.href=\'product.html?id=' + p.id + '\'"><img src="' + p.image + '" alt="' + p.name + '"><div class="info"><div class="name">' + p.name + '</div><div class="price">' + formatPrice(p.price) + (p.originalPrice ? '<span class="original">' + formatPrice(p.originalPrice) + '</span>' : '') + '</div><div class="sales">已售 ' + (p.sales || 0) + '件</div></div></div>').join('');
+        }
+
+        // 加载资讯
+        async function loadNews() {
+            try {
+                const res = await get('/user/news/page?current=1&size=3');
+                if (res.code === 200 && res.data.records.length > 0) {
+                    document.getElementById('newsList').innerHTML = res.data.records.map(n => '<div class="news-item" onclick="location.href=\'newsDetail.html?id=' + n.id + '\'"><img src="' + (n.image || 'https://via.placeholder.com/120x80') + '" alt=""><div><div class="title">' + n.title + '</div><div class="date">' + (n.createTime || '') + '</div></div></div>').join('');
+                } else {
+                    document.getElementById('newsList').innerHTML = '<div class="empty"><p>暂无资讯</p></div>';
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        // 初始化
+        checkLoginStatus();
+        loadBanners();
+        loadCategories();
+        loadProducts(null, document.querySelector('.category-bar button'));
+        loadNews();
+    </script>
+</body>
+</html>

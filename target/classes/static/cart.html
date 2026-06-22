@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>购物车 - 华福超市</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .cart-item { display: flex; align-items: center; background: #fff; padding: 15px 20px; border-radius: 8px; margin-bottom: 10px; gap: 15px; }
+        .cart-item img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; }
+        .cart-item .info { flex: 1; }
+        .cart-item .name { font-size: 15px; font-weight: 500; }
+        .cart-item .price { color: #f44336; font-size: 16px; margin-top: 5px; }
+        .cart-item .qty-control { display: flex; align-items: center; gap: 5px; }
+        .cart-item .qty-control button { width: 28px; height: 28px; border: 1px solid #ddd; background: #fff; border-radius: 4px; cursor: pointer; }
+        .cart-item .qty-control span { width: 40px; text-align: center; }
+        .cart-item .subtotal { font-weight: bold; color: #f44336; min-width: 80px; text-align: right; }
+        .cart-bottom { background: #fff; padding: 15px 20px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-top: 10px; position: sticky; bottom: 0; }
+        .cart-bottom .total { font-size: 18px; }
+        .cart-bottom .total span { color: #f44336; font-size: 24px; font-weight: bold; }
+        .cart-check { width: 20px; height: 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <a href="index.html" class="navbar-brand">华福超市</a>
+            <ul class="navbar-nav">
+                <li><a href="index.html">首页</a></li>
+                <li><a href="products.html">商品列表</a></li>
+                <li><a href="news.html">商品资讯</a></li>
+                <li><a href="cart.html" class="active">购物车</a></li>
+            </ul>
+            <div class="navbar-right"><span id="userInfo"></span></div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="card" style="margin:20px 0">
+            <div class="card-header">购物车 <span id="cartCount"></span></div>
+            <div class="card-body" id="cartList"></div>
+        </div>
+        <div class="cart-bottom" id="cartBottom" style="display:none">
+            <div>已选 <span id="selectedCount">0</span> 件</div>
+            <div class="total">合计: <span id="totalAmount">¥0.00</span></div>
+            <button class="btn btn-primary btn-lg" onclick="checkout()">去结算</button>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        let cartData = [];
+        let selectedItems = {};
+
+        function checkLoginStatus() {
+            const token = localStorage.getItem('token');
+            const userInfo = localStorage.getItem('userInfo');
+            if (!token) { window.location.href = 'login.html'; return; }
+            if (userInfo) {
+                const user = JSON.parse(userInfo);
+                document.getElementById('userInfo').innerHTML = '<span style="margin-right:10px">' + (user.realName || user.username) + '</span><a href="javascript:logout()" style="font-size:13px">退出</a>';
+            }
+        }
+
+        async function loadCart() {
+            const res = await get('/user/cart/list');
+            if (res.code === 200) {
+                cartData = res.data;
+                document.getElementById('cartCount').textContent = '(' + cartData.length + '件)';
+                if (cartData.length === 0) {
+                    document.getElementById('cartList').innerHTML = '<div class="empty"><p>购物车是空的</p><a href="products.html" class="btn btn-primary" style="margin-top:10px">去购物</a></div>';
+                    return;
+                }
+                cartData.forEach(item => { selectedItems[item.productId] = true; });
+                renderCart();
+            }
+        }
+
+        function renderCart() {
+            let html = cartData.map(item => '<div class="cart-item"><input type="checkbox" class="cart-check" ' + (selectedItems[item.productId] ? 'checked' : '') + ' onchange="toggleSelect(' + item.productId + ')"><img src="' + item.productImage + '" alt=""><div class="info"><div class="name">' + item.productName + '</div><div class="price">' + formatPrice(item.productPrice) + '</div></div><div class="qty-control"><button onclick="updateQty(' + item.productId + ',' + (item.quantity - 1) + ')">-</button><span>' + item.quantity + '</span><button onclick="updateQty(' + item.productId + ',' + (item.quantity + 1) + ')">+</button></div><div class="subtotal">' + formatPrice(item.productPrice * item.quantity) + '</div><button class="btn btn-sm btn-danger" onclick="removeItem(' + item.productId + ')">删除</button></div>').join('');
+            document.getElementById('cartList').innerHTML = html;
+            document.getElementById('cartBottom').style.display = 'flex';
+            updateTotal();
+        }
+
+        function toggleSelect(productId) {
+            selectedItems[productId] = !selectedItems[productId];
+            updateTotal();
+        }
+
+        function updateTotal() {
+            let total = 0, count = 0;
+            cartData.forEach(item => {
+                if (selectedItems[item.productId]) {
+                    total += item.productPrice * item.quantity;
+                    count += item.quantity;
+                }
+            });
+            document.getElementById('totalAmount').textContent = formatPrice(total);
+            document.getElementById('selectedCount').textContent = count;
+        }
+
+        async function updateQty(productId, qty) {
+            if (qty < 1) { await removeItem(productId); return; }
+            const res = await put('/user/cart/update', { productId, quantity: qty });
+            if (res.code === 200) { loadCart(); }
+        }
+
+        async function removeItem(productId) {
+            const res = await del('/user/cart/remove/' + productId);
+            if (res.code === 200) { loadCart(); }
+        }
+
+        function checkout() {
+            const ids = cartData.filter(item => selectedItems[item.productId]).map(item => item.productId + ':' + item.quantity);
+            if (ids.length === 0) { showToast('请选择商品', 'warning'); return; }
+            window.location.href = 'orderConfirm.html?items=' + ids.join(',');
+        }
+
+        checkLoginStatus();
+        loadCart();
+    </script>
+</body>
+</html>
